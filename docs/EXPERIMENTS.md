@@ -3520,3 +3520,27 @@ clusters, seed-averaged (42 / 43), paired cluster bootstrap vs B5, 1,000 reps.
   supported.
 - **What remains open.** The ladder ACL drop is within per-label seed noise (B0 seeds differ by 0.022). No further
   ACL runs are planned.
+
+## 2026-11-27 — HPC disk clean-up (user request): 274 GB freed
+
+Quota 583 GB → 308 GB used (of 698 GB). Nothing was running.
+
+**Deleted:**
+- `data/cache` (113 GB): the DINOv2 slot-model cache. Rebuild with the original cache build script if a slot model is
+  ever needed.
+- `data/cache_v2` (113 GB): the post-competition research cache (ladder, geometry). Rebuild from `data/raw` with
+  `slurm/cache_build_v2.sbatch` (about 1 h on ZEN4).
+- 96 weight files (33.2 GB) of finished runs: p0b (ladder), p0c (B_cap), p1 / p2 (geometry), p3 (triplet), exp003 /
+  005 / 006 / 008 / 020 / 022, `_smoke_exp018`.
+  - The submission weights of exp003 / 005 / 006 / 008 / 018 / 021 are also archived locally
+    (`D:\rsna_hpc_archive\kaggle_staging`) and on Kaggle datasets.
+  - Research runs can be retrained from their configs.
+
+**Kept:**
+- `data/raw` (competition DICOM) and `data/cache_wmil` (exp018 training cache, needed to retrain with new labels);
+- exp018 and exp021 weights (10 files);
+- every non-weight artifact (predictions, configs, histories, summaries; 0.3 GB), so all reported numbers stay
+  reproducible from saved predictions.
+
+**Not touched** (outside this project, user's call): the other projects in the home directory, and the shared
+`~/.cache` (uv 11 GB, Hugging Face 13 GB).
