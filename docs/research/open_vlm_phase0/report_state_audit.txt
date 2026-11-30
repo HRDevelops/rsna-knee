@@ -1,0 +1,62 @@
+== Report states over all 4,407 studies (labeller v1; 'unmentioned' = 'no' with no evidence quote, a proxy)
+ACL               explicit+ 0.14  equivocal 0.12  explicit- 0.66  unmentioned 0.09
+MCL               explicit+ 0.04  equivocal 0.06  explicit- 0.79  unmentioned 0.11
+Medial Meniscus   explicit+ 0.37  equivocal 0.10  explicit- 0.47  unmentioned 0.06
+Lateral Meniscus  explicit+ 0.13  equivocal 0.06  explicit- 0.71  unmentioned 0.10
+Medial OA         explicit+ 0.30  equivocal 0.06  explicit- 0.41  unmentioned 0.23
+Lateral OA        explicit+ 0.18  equivocal 0.04  explicit- 0.47  unmentioned 0.31
+PF OA             explicit+ 0.28  equivocal 0.09  explicit- 0.40  unmentioned 0.22
+Effusion          explicit+ 0.43  equivocal 0.03  explicit- 0.44  unmentioned 0.10
+Synovitis         explicit+ 0.13  equivocal 0.03  explicit- 0.03  unmentioned 0.81
+Baker's           explicit+ 0.24  equivocal 0.02  explicit- 0.27  unmentioned 0.48
+Contusion         explicit+ 0.25  equivocal 0.03  explicit- 0.38  unmentioned 0.34
+Fracture          explicit+ 0.05  equivocal 0.02  explicit- 0.44  unmentioned 0.48
+
+== labels_v2_final binarized at 0.5 vs gold-58 (n = 58); Wilson 95% intervals
+ACL               TP 22 FN  2 FP  2 TN 32 | FNR 0.08 [0.02, 0.26] FPR 0.06 [0.02, 0.19]
+MCL               TP  5 FN  4 FP  1 TN 48 | FNR 0.44 [0.19, 0.73] FPR 0.02 [0.00, 0.11]
+Medial Meniscus   TP 23 FN  3 FP  3 TN 29 | FNR 0.12 [0.04, 0.29] FPR 0.09 [0.03, 0.24]
+Lateral Meniscus  TP 17 FN  6 FP  2 TN 33 | FNR 0.26 [0.13, 0.46] FPR 0.06 [0.02, 0.19]
+Medial OA         TP 12 FN  3 FP  7 TN 36 | FNR 0.20 [0.07, 0.45] FPR 0.16 [0.08, 0.30]
+Lateral OA        TP  4 FN  7 FP  5 TN 42 | FNR 0.64 [0.35, 0.85] FPR 0.11 [0.05, 0.23]
+PF OA             TP 15 FN  6 FP  2 TN 35 | FNR 0.29 [0.14, 0.50] FPR 0.05 [0.01, 0.18]
+Effusion          TP 31 FN  4 FP  9 TN 14 | FNR 0.11 [0.05, 0.26] FPR 0.39 [0.22, 0.59]
+Synovitis         TP 14 FN 13 FP  4 TN 27 | FNR 0.48 [0.31, 0.66] FPR 0.13 [0.05, 0.29]
+Baker's           TP 11 FN  1 FP  7 TN 39 | FNR 0.08 [0.01, 0.35] FPR 0.15 [0.08, 0.28]
+Contusion         TP  9 FN 10 FP 10 TN 29 | FNR 0.53 [0.32, 0.73] FPR 0.26 [0.15, 0.41]
+Fracture          TP 14 FN  4 FP  5 TN 35 | FNR 0.22 [0.09, 0.45] FPR 0.12 [0.05, 0.26]
+findings with FNR > FPR: 10 of 12
+
+== labels_v3_candidate binarized at 0.5 vs gold-58 (n = 58); Wilson 95% intervals
+ACL               TP 22 FN  2 FP  2 TN 32 | FNR 0.08 [0.02, 0.26] FPR 0.06 [0.02, 0.19]
+MCL               TP  5 FN  4 FP  2 TN 47 | FNR 0.44 [0.19, 0.73] FPR 0.04 [0.01, 0.14]
+Medial Meniscus   TP 23 FN  3 FP  2 TN 30 | FNR 0.12 [0.04, 0.29] FPR 0.06 [0.02, 0.20]
+Lateral Meniscus  TP 18 FN  5 FP  3 TN 32 | FNR 0.22 [0.10, 0.42] FPR 0.09 [0.03, 0.22]
+Medial OA         TP 11 FN  4 FP  2 TN 41 | FNR 0.27 [0.11, 0.52] FPR 0.05 [0.01, 0.15]
+Lateral OA        TP  5 FN  6 FP  2 TN 45 | FNR 0.55 [0.28, 0.79] FPR 0.04 [0.01, 0.14]
+PF OA             TP 15 FN  6 FP  2 TN 35 | FNR 0.29 [0.14, 0.50] FPR 0.05 [0.01, 0.18]
+Effusion          TP 34 FN  1 FP  3 TN 20 | FNR 0.03 [0.01, 0.15] FPR 0.13 [0.05, 0.32]
+Synovitis         TP 19 FN  8 FP  5 TN 26 | FNR 0.30 [0.16, 0.48] FPR 0.16 [0.07, 0.33]
+Baker's           TP  9 FN  3 FP  1 TN 45 | FNR 0.25 [0.09, 0.53] FPR 0.02 [0.00, 0.11]
+Contusion         TP 11 FN  8 FP  3 TN 36 | FNR 0.42 [0.23, 0.64] FPR 0.08 [0.03, 0.20]
+Fracture          TP 11 FN  7 FP  4 TN 36 | FNR 0.39 [0.20, 0.61] FPR 0.10 [0.04, 0.23]
+findings with FNR > FPR: 11 of 12
+
+== Gold-positive cells by report state (v1): where do the positives the reports miss come from?
+state             equivocal  explicit+  explicit-  unmentioned
+finding                                                       
+ACL                       2         22          0            0
+MCL                       2          5          2            0
+Medial Meniscus           1         23          1            1
+Lateral Meniscus          2         17          2            2
+Medial OA                 1         12          2            0
+Lateral OA                0          8          2            1
+PF OA                     2         14          2            3
+Effusion                  1         33          1            0
+Synovitis                 1         12          0           14
+Baker's                   0         11          0            1
+Contusion                 0         17          1            1
+Fracture                  0         13          1            4
+
+all gold positives by report state: {'explicit+': 187, 'unmentioned': 27, 'explicit-': 14, 'equivocal': 12} | total 240
+all gold negatives by report state: {'explicit-': 216, 'unmentioned': 155, 'explicit+': 65, 'equivocal': 20}
