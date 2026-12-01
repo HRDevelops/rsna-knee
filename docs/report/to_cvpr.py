@@ -14,9 +14,13 @@ body = src[src.index("\\begin{document}") + len("\\begin{document}"):src.index("
 # Title / author block (IEEEtran -> CVPR article style)
 title_end = body.index("\\maketitle")
 title = re.search(r"\\title\{.*?\}\n\n", body, re.S).group(0)
-author = ("\\author{Husnain Rasool (Team 10)\\\\\n"
-          "\\todo{Department / course}, \\todo{University}\\\\\n"
-          "{\\tt\\small \\todo{email}}\n}\n\n")
+author = ("\\author{Muhammad Husnain Rasool\\\\\nNazarbayev University\\\\\nID 202495987\\\\\n"
+          "{\\tt\\small husnain.rasool@nu.edu.kz}\n"
+          "\\and\nGalymzhan Zharas\\\\\nNazarbayev University\\\\\nID 201820562\\\\\n"
+          "{\\tt\\small galymzhan.zharas@nu.edu.kz}\n"
+          "\\and\nMahdi Habibi\\\\\nNazarbayev University\\\\\nID 202463034\\\\\n"
+          "{\\tt\\small Mahdi.habibi@nu.edu.kz}\n"
+          "\\and\n\\multicolumn{1}{c}{\\small CSCI 785 Advanced Computer Vision, Team 10}\n}\n\n")
 body = title + author + body[title_end:]
 
 # Keywords are not part of the CVPR format

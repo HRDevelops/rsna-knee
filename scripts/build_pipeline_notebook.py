@@ -27,8 +27,9 @@ md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 cells = [
     md("""# Team 10 · RSNA 2026 Knee Abnormality Detection: full pipeline
 
-Husnain Rasool · Computer Vision course, final project · repository: https://github.com/HRDevelops/rsna-knee
-(tag `v1.0-course-report`)
+**Team 10:** Muhammad Husnain Rasool (202495987), Galymzhan Zharas (201820562), Mahdi Habibi (202463034) ·
+CSCI 785 Advanced Computer Vision, Nazarbayev University (instructor: Anh Tu Nguyen) · final project ·
+repository: https://github.com/HRDevelops/rsna-knee (tag `v1.0-course-report`)
 
 This notebook walks through the pipeline **in order**: data loading → preprocessing (cache) → labels from reports →
 model → training → validation → inference. Every step calls the code in this repository, so what you read here is
