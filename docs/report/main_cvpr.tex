@@ -1,0 +1,626 @@
+% =====================================================================================================
+% Final course report in the instructor's template (CVPR 2017 author kit: cvpr.sty, ieee.bst).
+% GENERATED from main.tex by to_cvpr.py: edit main.tex, then run  python to_cvpr.py  and rebuild.
+% Build:  pdflatex main_cvpr && bibtex main_cvpr && pdflatex main_cvpr && pdflatex main_cvpr
+% =====================================================================================================
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage{cvpr}
+\usepackage{times}
+\usepackage{epsfig}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[breaklinks=true,bookmarks=false]{hyperref}
+
+\cvprfinalcopy
+
+\def\cvprPaperID{****}
+\def\httilde{\mbox{\tt\raisebox{-.5ex}{\symbol{126}}}}
+\graphicspath{{../figures/}}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+\begin{document}
+\title{Weak Supervision for Knee-MRI Abnormality Detection:\\
+A Window-Level Attention Model and What Limited It in the RSNA 2026 Challenge}
+
+\author{Husnain Rasool (Team 10)\\
+\todo{Department / course}, \todo{University}\\
+{\tt\small \todo{email}}
+}
+
+\maketitle
+
+\begin{abstract}
+We predict twelve knee-MRI findings (ligament and meniscal tears, osteoarthritis in three compartments, effusion,
+synovitis, Baker's cyst, contusion and fracture) directly from DICOM images. This is the RSNA 2026 Kaggle challenge,
+scored by macro ROC-AUC.
+
+Only 58 of the 4,407 training studies carry expert image-review labels. Every study has a free-text report, but reports
+are absent at test time. We built a report-to-label engine from two open large language models, calibrated on the 58
+expert studies, and a 2.5D window-level attention model: a CoAtNet-2 encoder with per-finding multiple-instance pooling
+over windows of three adjacent slices. The window model raised the public leaderboard score from 0.893 (our DINOv2
+baseline) to 0.929. The final ten-checkpoint ensemble scored 0.912 on the private leaderboard (rank 3,970 of 6,425),
+and a two-fold variant runs in about 20 minutes on two T4 GPUs.
+
+We then analysed what limited the system. The published top solutions and a same-architecture comparison point to
+supervision rather than architecture. An exact attribution of our label errors shows that 36 of the 57 missed expert
+positives sit in report states that carry little or contrary text evidence. Two pre-registered experiments with causal
+controls showed that neither using all slices and series nor an explicit cross-plane geometry bias improved the model.
+\end{abstract}
+
+
+% ======================================================================================================
+\section{Introduction}
+\textbf{Why this matters.} Knee MRI is one of the most frequent musculoskeletal examinations. A study contains three
+to fourteen series in three planes and hundreds of slices, which the radiologist reads for torn ligaments and menisci,
+cartilage loss, fluid and bone injury. An automatic first reader that flags likely findings, and points to the slices
+that support them, could shorten reading and reduce missed findings.
+
+\textbf{The problem.} The RSNA 2026 Knee Abnormality Detection challenge provides a multi-centre dataset. It asks
+for per-study probabilities of twelve binary findings from the images alone. The score is the unweighted mean of the
+twelve per-finding ROC-AUCs. Submissions run as offline Kaggle notebooks within a 9-hour GPU limit on about 1,300
+hidden test studies.  % SRC: CLAUDE.md s1
+
+The central difficulty is supervision:
+\begin{itemize}
+\item only 58 of 4,407 training studies have labels from the experts' image review (two musculoskeletal radiologists
+plus an adjudicator, with severity thresholds under which borderline findings are negative);
+\item every study has a free-text report in one of about a dozen languages, but no report is available at test time;
+\item reports and the expert image review disagree on about 18\% of finding cells.  % SRC: CLAUDE.md s2
+\end{itemize}
+
+\textbf{Our solution.} We turned the reports into training labels with two open LLMs, calibrated on the 58 expert
+studies. We trained an image-only model that encodes windows of three adjacent slices with CoAtNet-2 and lets every
+finding attend over all windows of the study. It reached 0.929 public and 0.912 private macro-AUC, and a fast
+variant won the internal efficiency trade-off.
+
+After the challenge we asked why we finished well below the winners (0.960). The answer from three independent
+analyses is the supervision, not the architecture:
+\begin{itemize}
+\item the published solutions;
+\item an exact error attribution of our labels;
+\item two pre-registered architecture experiments with causal controls.
+\end{itemize}
+
+% ======================================================================================================
+\section{Literature Review}
+\textbf{Knee-MRI classification.} MRNet~\cite{bien2018mrnet} trains one AlexNet per plane on stacked slices and
+combines the three plane scores with logistic regression. It predicts three labels (abnormal, ACL tear, meniscal
+tear) on 1,370 exams. Our model differs in two ways: it pools evidence at the level of slice windows, and it handles
+any number of series per study rather than exactly one per plane.
+
+Qiu et al.~\cite{qiu2024coplane} learn co-plane attention across MRI sequences for twelve knee abnormalities. They use
+1,748 subjects with arthroscopy-confirmed labels. Their twelve findings overlap with RSNA's only partly (they include
+PCL, LCL and plica), and their labels are clean. Our setting differs exactly where it is hardest: labels come from
+reports, and only 58 expert studies exist. We therefore compare with them as context, not as a benchmark.
+
+\textbf{Labels from radiology reports.} CheXpert~\cite{irvin2019chexpert} extracts chest X-ray labels from reports,
+keeping \emph{uncertain} and \emph{unmentioned} as separate states, and studies policies for training on them.
+Olatunji et al.~\cite{olatunji2019caveats} show that what radiologists see and what they report differ substantially.
+VisualCheXbert~\cite{jain2021visualchexbert} uses an image model's signal to map report text towards image labels.
+
+Our label engine is closest to this line, with two differences. It uses general-purpose open LLMs prompted with a
+severity rubric instead of a trained report classifier. And because we have only 58 expert studies, we calibrate rather
+than train.
+
+\textbf{Self-training.} Noisy Student~\cite{xie2020noisystudent} feeds a teacher's predictions back as soft targets
+for a student. We used one such round: blending an image model's out-of-fold predictions into the report labels.
+
+\textbf{Multiple-instance learning and backbones.} Attention-based MIL~\cite{ilse2018attention} pools a bag of
+instance embeddings with learned attention weights, which also shows which instances drove the prediction. We
+apply it with one attention head \emph{per finding} over slice windows. Backbones come from
+timm~\cite{wightman2019timm}: DINOv2~\cite{oquab2023dinov2} (self-supervised ViT) for our baseline, and
+CoAtNet~\cite{dai2021coatnet} (convolution + attention) for the final model. The window-MIL design follows a public
+Kaggle kernel~\cite{dread2026kernel}. We re-implemented it with our own labels, folds and laterality handling, and
+used no third-party weights or labels.
+
+\textbf{This challenge.} The winning teams published their solutions after the deadline. Most built training labels by
+having large commercial vision-language models read the training MRIs together with the
+reports~\cite{rsna2026first,rsna2026second,rsna2026fourth}. The 4th-place team used the same CoAtNet-2 window-MIL
+family as ours~\cite{rsna2026fourth}.
+
+Kooklan~\cite{kooklan2026labels} analysed report labels against an image model's predictions on this dataset. Their
+equal mixture raised agreement with the expert labels from 0.892 to 0.927, but the private score did not improve
+(0.877 report-only vs 0.872 mixture, single late submissions). We use these works to interpret our results in
+Sec.~\ref{sec:results}.
+
+% ======================================================================================================
+\section{Dataset}
+\textbf{Source and size.} The data are the official RSNA 2026 Knee Abnormality Detection set, from 16--19 sites,
+released on Kaggle under RSNA's research-use agreement.
+\begin{itemize}
+\item \textbf{Training:} 4,407 studies, 24,371 series and 819,078 DICOM slices (about 531~GB).
+\item \textbf{Test:} about 1,300 hidden studies.
+\end{itemize}
+% SRC: CLAUDE.md s3; MID_EVALUATION_PRESENTATION.md; PLAN_v1_1.md
+
+A study has 3--14 series (mean 5.53): 9,864 sagittal, 8,609 coronal and 5,898 axial in total, each flagged as
+fluid-sensitive or not. A series has 11--320 slices (median 30), in 221 different matrix sizes. Transfer syntaxes mix
+uncompressed, JPEG Lossless and JPEG~2000.
+
+Reports have a median of 977 characters (range 52--4,743). By a crude estimate, about 908 are Spanish, 885 English, 717
+French, 250 Dutch, 156 German, and the rest other languages.  % SRC: CLAUDE.md s3; computed (train.csv)
+
+\begin{table}[t]
+\caption{Class distribution. Gold-58: share of expert-positive studies. Labels v3: share of training studies with
+report-derived soft label $\ge 0.5$ ($n=4{,}407$).}
+\label{tab:classes}
+\centering\footnotesize
+\begin{tabular}{@{}lcc|lcc@{}}
+\toprule
+Finding & Gold & v3 & Finding & Gold & v3 \\
+\midrule
+ACL & 0.41 & 0.14 & PF OA & 0.36 & 0.34 \\
+MCL & 0.16 & 0.04 & Effusion & 0.60 & 0.30 \\
+Med. meniscus & 0.45 & 0.37 & Synovitis & 0.47 & 0.23 \\
+Lat. meniscus & 0.40 & 0.15 & Baker's & 0.21 & 0.20 \\
+Med. OA & 0.26 & 0.22 & Contusion & 0.33 & 0.08 \\
+Lat. OA & 0.19 & 0.06 & Fracture & 0.31 & 0.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+% SRC: computed 2026-12-02 from train.csv and labels_v3_candidate.parquet
+
+\textbf{Class distribution} (Table~\ref{tab:classes}). The findings are imbalanced: MCL, lateral OA, contusion and
+fracture fall below 10\% in the training labels. The gold-58 positive rates are much higher than the label rates for
+several findings. This reflects both a possibly enriched gold sample and labels that miss positives (Sec.~\ref{sec:error}).
+
+\textbf{Preprocessing.}
+\begin{enumerate}
+\item Decode with pydicom and JPEG plugins; order slices geometrically by their position along the slice normal.
+\item Assign series to five anatomical slots: sagittal fluid-sensitive, sagittal other, coronal fluid-sensitive,
+coronal other, axial (the longest series per slot).
+\item Take 18/14/12/8/12 slices per slot from the central 6--94\% of the stack: 64 slices.
+\item Crop each slice to a 140~mm field of view, resample to 336~px (0.4167~mm/px), and normalise intensity per series
+(1st--99.5th percentile, 8-bit).
+\item Normalise laterality: right knees are mirrored so that medial is always on the same image side (details below).
+\item Write the result once to a 31.8~GB cache, so that training never decodes DICOM.
+\end{enumerate}
+% SRC: src/rsna_knee/wmil.py; MID_EVALUATION_PRESENTATION.md (cache size)
+
+\textbf{Splits.} Five folds grouped over 3,681 report-template clusters (near-duplicate reports share a fold), so
+templates and sites cannot leak across folds. The 58 expert studies form a separate held-out set (``gold-58'') that is
+never trained on.  % SRC: EXPERIMENTS.md 2026-09-20
+
+% ======================================================================================================
+\section{Methodology}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{system_overview_wide.pdf}
+\caption{System overview. Top (training only): reports are turned into soft labels by two LLMs, calibrated on the 58
+expert studies. Bottom (training and test): the image-only window-MIL model maps the DICOM series of one study to
+twelve probabilities.}
+\label{fig:system}
+\end{figure*}
+
+Fig.~\ref{fig:system} shows the system. Training uses both lanes; the submitted notebook runs only the image lane.
+
+\subsection{Label engine}
+\textbf{Reading the reports.} Each report is read by two open LLMs, Qwen2.5-72B-Instruct~\cite{qwen2025} and
+Llama-3.3-70B-Instruct~\cite{llama3}, served with vLLM~\cite{kwon2023vllm}. The prompt carries a per-finding rubric
+encoding the experts' severity thresholds. For example, an ACL tear is \emph{met} for a partial or complete tear but
+\emph{not met} for a grade-1 sprain or mucoid degeneration, and effusion requires a moderate or large effusion. For each
+finding the model returns present / absent / uncertain, a probability $\hat r$, a severity phrase and a supporting
+quote.
+
+\textbf{Calibration.} For model $m$ and finding $c$, a Platt scaler is fit on the 58 expert studies:
+\begin{equation}
+r^{(m)}_{c} = \sigma\!\left(\alpha_{mc}\,\mathrm{logit}\,\hat r^{(m)}_{c} + \beta_{mc}\right).
+\end{equation}
+Per finding we keep Qwen alone, Llama alone, or the mean of the two, whichever has the best leave-one-out (LOO) AUC.
+This gives labels v2 (LOO macro-AUC 0.823).  % SRC: ledger LE3
+
+\textbf{Noisy-student round.} Labels v3 blend the report label with the calibrated out-of-fold prediction $s_c$ of a
+first image model:
+\begin{equation}
+q_c = (1-w_c)\, r_c + w_c\, s_c ,
+\end{equation}
+with $w_c$ chosen by LOO within a direction fixed in advance (report-heavy for ACL and MCL, image-heavy otherwise).
+This reached a LOO of 0.904. A second round regressed ($-0.012$) and was stopped.  % SRC: ledger LE4, LE5
+
+\subsection{Baseline: DINOv2 slot model}
+\begin{itemize}
+\item Each series is resampled to 24 slices at 384~px and encoded slice by slice with a DINOv2 ViT-S or ViT-B.
+\item A slice-attention transformer compresses each series into one token.
+\item Six slots (\{sagittal, coronal, axial\} $\times$ fluid-sensitive or not) with a presence mask are mixed by a
+cross-slot transformer, and twelve finding queries produce the logits.
+\end{itemize}
+The design compresses everything a series shows into one vector before any finding looks at it. We suspected this
+bottleneck when the model plateaued (Fig.~\ref{fig:formulation}, left).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{formulation_before_after.pdf}
+\caption{Baseline versus final formulation. The slot model (top) squeezes each series into one token; the window
+model (bottom) keeps every window and lets each finding attend over all of them. The 0.893$\rightarrow$0.929 public gain
+bundled four changes (backbone family, window input, 140~mm field of view, corrected laterality); no ablation isolates
+them.}
+\label{fig:formulation}
+\end{figure*}
+
+\subsection{Final model: window-level attention MIL}
+\textbf{Inputs.} The cached tensor of a study is $X\in\{0,\dots,255\}^{64\times336\times336}$ with a 5-slot presence
+mask.
+
+\textbf{Windows.} Within each present slot, every centre slice $k$ (except the slot's first and last) defines a window
+$x_k$ of slices $(k-1, k, k+1)$ stacked as RGB and upsampled to $384\times384$, giving $K\le54$ windows per study.
+Windows never cross slot boundaries, so the three channels always come from one series.
+
+\textbf{Encoder and pooling.} A fully fine-tuned CoAtNet-2 (\texttt{coatnet\_rmlp\_2\_rw\_384}, ImageNet-12k
+pre-training) maps each window to $h_k\in\mathbb{R}^{d}$. For finding $c$ the attention and the logit are
+\begin{align}
+a_{k,c} &= \frac{\exp\!\left(u_c^{\top}\tanh(W\tilde h_k)\right)}{\sum_{j=1}^{K}\exp\!\left(u_c^{\top}\tanh(W\tilde
+h_j)\right)}, \\
+z_c &= v_c^{\top}\sum_{k} a_{k,c}\,\tilde h_k + b_c, \qquad p_c=\sigma(z_c),
+\end{align}
+where $\tilde h_k$ is the layer-normalised embedding. Each finding chooses its own windows: ACL can draw on sagittal
+windows through the notch while Baker's cyst draws on axial windows.
+
+\textbf{Loss.} Binary cross-entropy against the soft labels $q_c\in[0,1]$, with a per-finding positive weight against
+imbalance:
+\begin{equation}
+\mathcal{L} = -\tfrac{1}{12}\textstyle\sum_c \big[\pi_c\, q_c \log p_c + (1-q_c)\log(1-p_c)\big],
+\end{equation}
+\begin{equation}
+\pi_c=\mathrm{clip}\!\left(\tfrac{1-\bar q_c}{\bar q_c},\,1,\,10\right).
+\end{equation}
+
+\textbf{Laterality.} Medial/lateral findings mirror between left and right knees. For right knees, coronal and axial
+slices are flipped horizontally and the sagittal slice order is reversed. The knee side comes from a table validated
+against report-stated sides, else the DICOM laterality tag, else a geometry rule on the image centre. This resolves
+99.4\% of the 1,491 studies that had no side, with 99.0--99.1\% agreement where sides could be checked.
+% SRC: METHOD_WRITEUP s5a; exp018_cache_audit.md
+
+\textbf{Training.}
+\begin{itemize}
+\item AdamW with learning rates $3\times10^{-5}$ (backbone) and $10^{-3}$ (head), weight decay 0.02, one-cycle schedule
+(15\% warm-up), 16 epochs.
+\item Batches of 8 studies, with 12 windows sampled per study in training and all windows at inference; gradient clip
+3, bf16 training.
+\item Intensity jitter $\pm10\%$; no vertical flips, and no laterality-swap augmentation.
+\item The weights of the best three epochs (by fold validation) are averaged.
+\end{itemize}
+% SRC: configs/exp018_coatnet2_wmil_v3labels.yaml
+
+The main submission averages ten checkpoints (two seeds $\times$ five folds) in fp16 on Kaggle's two T4 GPUs. The
+efficiency submission uses two folds.
+
+\textbf{Worked example.} One expert-labelled study, which the model never saw, run through the two-fold efficiency
+model on an H100 (script \texttt{scripts/demo\_study.py}):
+\begin{enumerate}
+\item It has four series and 110 DICOM files. Decoding into the slots takes 0.9~s; the coronal fluid-sensitive slot is
+not acquired and is masked.
+\item The model builds 44 windows from the four present slots, encodes them, and both checkpoints finish in about 1~s
+(including GPU warm-up).
+\item The output ranks ACL 0.94, MCL 0.87, medial meniscus 0.81 and fracture 0.86, all expert-positive. It ranks
+contusion 0.95, which the experts called negative (a false positive), and lateral OA 0.37, which they called positive.
+\item For ACL, the four most-attended windows are all sagittal fat-suppressed slices through the intercondylar region
+(slices 14, 15, 13 and 8 of 18). Together they carry 44\% of the attention.
+\end{enumerate}
+% SRC: artifacts/demo/demo_meta.json; demo frames
+
+\textbf{Alternatives considered.} We tried and rejected:
+\begin{itemize}
+\item a DINOv3-S slot model ($-0.025$ OOF);
+\item ConvNeXt-V2 (correlation 0.93 with DINOv2: redundant);
+\item a 3D ResNet on resampled volumes (stopped early);
+\item a DINOv2-B encoder inside the window pipeline ($-0.011$);
+\item CoAtNet-3 (no suitable pre-trained checkpoint; an indexing overflow);
+\item blends of the window model with slot ensembles (an offline gain, but about 21~h on a T4 for the three-member
+version).
+\end{itemize}
+% SRC: ledger B; 2026-09-24/26/27
+We chose 2.5D windows over full 3D because knee MRI slices are about ten times thicker than their in-plane pixel
+spacing, and because 2D ImageNet pre-training transfers better.
+
+% ======================================================================================================
+\section{Evaluation Metrics}
+\textbf{AUC.} For finding $c$ with positives $\mathcal{P}_c$ and negatives $\mathcal{N}_c$, the ROC-AUC is the
+probability that a random positive outranks a random negative:
+\begin{align}
+\mathrm{AUC}_c=\frac{1}{|\mathcal{P}_c||\mathcal{N}_c|}&\sum_{i\in\mathcal{P}_c}\sum_{j\in\mathcal{N}_c}
+\Big[\mathbb{1}(p_{ic}>p_{jc}) \nonumber\\
+&+\tfrac12\,\mathbb{1}(p_{ic}=p_{jc})\Big].
+\end{align}
+The challenge metric is the macro average $\frac{1}{12}\sum_c\mathrm{AUC}_c$, so a rare finding counts as much as a
+common one.
+
+\textbf{Efficiency score} (secondary track, lower is better):
+\begin{equation}
+E=\frac{\mathrm{AUC}}{0.5-\max\mathrm{AUC}}+\frac{t}{32{,}400},
+\end{equation}
+with $t$ the runtime in seconds and $\max\mathrm{AUC}$ the best private score. We assume $\max\mathrm{AUC}=0.95$.
+
+\textbf{Evaluation sets.}
+\begin{itemize}
+\item \textbf{OOF macro-AUC} against the report-derived labels (4,349 studies): the selection signal.
+\item \textbf{Gold-58 AUC} against expert labels: a tripwire, with wide intervals.
+\item \textbf{The public and private leaderboards} against expert labels of the hidden test set.
+\end{itemize}
+
+\textbf{Uncertainty.} Paired differences use a cluster bootstrap over report clusters (1,000 resamples), so correlated
+studies are resampled together. The bootstrap SD of a macro-AUC is about 0.004, so we pre-registered $+0.0082$ (2\,SD)
+as the bar an ablation must clear.  % SRC: EXPERIMENTS.md conventions
+
+\textbf{Qualitative metric:} the attention distribution over windows and slots per finding.
+
+% ======================================================================================================
+\section{Results and Analysis}\label{sec:results}
+\begin{table}[t]
+\caption{Main results. OOF against report-derived labels; gold-58 against expert image review; leaderboards against
+expert review of the hidden test set. Times for $\sim$1,300 studies on Kaggle's 2$\times$T4.}
+\label{tab:main}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & OOF & Gold & Public & Private & Time \\
+\midrule
+Slot (baseline) & 0.863 & 0.890 & 0.893 & --- & --- \\                  % SRC: 2026-10-01 re-gate
+Window, 5 folds & 0.882 & 0.909 & 0.929 & --- & 53\,m \\                % SRC: 2026-09-21; 2026-09-26
+Window, 10 ckpt & \textbf{0.884} & \textbf{0.911} & \textbf{0.929} & \textbf{0.912} & 100\,m \\ % SRC: 2026-09-25; final LB
+Window, 2 folds & --- & 0.908 & 0.925 & --- & 20.5\,m \\                % SRC: 2026-09-26 probes
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Per-finding AUC of the window model (exp018: 5 folds; exp021: 10 checkpoints).}
+\label{tab:perlabel}
+\centering\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{OOF} & \multicolumn{2}{c}{Gold-58} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Finding & exp018 & exp021 & exp018 & exp021 \\
+\midrule
+\input{tables/per_label_auc.tex} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Baseline vs main approach} (Table~\ref{tab:main}).
+\begin{itemize}
+\item The slot baseline plateaued at 0.863 OOF and 0.893 public.
+\item The window model reached 0.882 / 0.929. The ten-checkpoint seed ensemble added +0.0024 OOF (paired 95\% CI
+[+0.0014, +0.0033]) and scored \textbf{0.912 private}, rank 3,970 of 6,425.
+\item For reference, the public notebooks plateaued at 0.942 private and the winners reached 0.960.
+\end{itemize}
+% SRC: 2026-09-25; PLAN_v1.md s0
+
+The leaderboard beat OOF every time (+0.047 for the five-fold model). OOF is scored against noisy report labels and
+therefore understates performance against expert labels.
+
+\textbf{Per finding} (Table~\ref{tab:perlabel}).
+\begin{itemize}
+\item On gold-58, ACL, the medial meniscus, medial OA, effusion and Baker's cyst score 0.97--0.99.
+\item The weakest findings are patellofemoral OA (0.824), lateral OA (0.828) and the lateral meniscus (0.834).
+\item ACL is lowest on OOF (0.857) but 0.979 on gold-58: its OOF deficit reflects label noise, not the model.
+\item With $n=58$, per-finding intervals are about $\pm0.05$--$0.1$.
+\end{itemize}
+
+\textbf{Ablations.}
+\begin{itemize}
+\item \textbf{Slot family.} Six pre-registered changes stayed inside noise: 448~px (OOF $-0.0001$), 32 slices
+($-0.0001$), ACL-aware head initialisation ($+0.0010$), an auxiliary report-embedding loss ($+0.0036$ at $w=0.1$,
+below the bar), laterality-swap test-time augmentation ($-0.0014$) and per-label ensembling ($+0.0010$). The only early
+gains were ViT-S$\rightarrow$ViT-B (+0.005), labels v3 (+0.014) and ensembling (+0.006).
+\item \textbf{Window family.} Dense inference windows ($-0.0001$), a second seed alone ($-0.0011$) and EMA were
+neutral; only the seed ensemble was adopted.
+\end{itemize}
+% SRC: ablation ledger (Table II of the October skeleton)
+
+\textbf{Efficiency.} The two-fold model scores $E=-2.018$ against $-1.966$ for five folds. Inference is model-bound (about
+4.5~s per study on one T4 for five folds), so the number of folds is the lever.  % SRC: exp018_efficiency_table.md
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{attention_by_slot_gold58.pdf}
+\caption{Share of attention per slot for each finding, averaged over all 58 expert studies (not selected), and the
+effective number of attended windows ($1/\sum_k a_k^2$; 52 windows on average). The bottom row is the uniform share.}
+\label{fig:attn}
+\end{figure}
+
+\textbf{Visualisation} (Fig.~\ref{fig:attn}).
+\begin{itemize}
+\item ACL draws 62\% of its attention from sagittal fat-suppressed windows (30\% if uniform).
+\item Baker's cyst draws 45\% from axial windows (20\% uniform), and effusion 57\% from sagittal fat-suppressed windows.
+\end{itemize}
+These are the planes radiologists use for these findings. Attention is broad (16--40 effective windows of about 52),
+and the two seed groups agree (per-finding Spearman 0.85--0.95). This shows where pooling draws from, not that it
+localises lesions.  % SRC: attention_slot_mass_gold58.csv
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{final/fig1_leaderboard_labels.pdf}
+\caption{(a) Private leaderboard: our model against published top solutions and the public-notebook plateau. (b)
+Same model family, different labels: the 4th-place team's CoAtNet-2 window-MIL gained +0.027 private from image-read
+labels on one fold~\cite{rsna2026fourth}. Values from the public writeups.}
+\label{fig:lb}
+\end{figure*}
+
+\textbf{Comparison with published methods} (Fig.~\ref{fig:lb}). The winners' architectures are close to ours: 2.5D
+encoders with MIL or attention pooling. Their labels are not. The 4th-place team trained our architecture family on one
+fold and scored 0.925 private with report labels and 0.952 with labels from a vision-language model that read the
+MRIs~\cite{rsna2026fourth}. Our report-label model gives 0.912. This is external, single-fold evidence, so ``labels
+limit us'' is a strong working hypothesis, not a causal result.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{final/fig2_ladder_acl.pdf}
+\caption{Using all the data (fold 0, two seeds). (a) Macro-AUC over the ladder B0 (competition model) to B5 (every series
+and native slice, 160~mm field) stays inside seed noise. (b) ACL alone drops, but the two B0 seeds differ by 0.022. (c)
+A pre-registered test of wider in-window slice spacing: ACL gets worse, not better.}
+\label{fig:ladder}
+\end{figure*}
+
+\textbf{Experiment 1: does using all the data help?} (Fig.~\ref{fig:ladder}). Our cache used only 32.5\% of the 819,078
+slices and one series per slot.  % SRC: PLAN_v1_1.md
+We rebuilt it with every series and native slice at exact geometry, and added the changes one at a time:
+\begin{enumerate}
+\item exact resampling (B1);
+\item true neighbouring slices (B2);
+\item all series (B3);
+\item a plane-balanced budget (B4);
+\item a 160~mm field (B5).
+\end{enumerate}
+Macro-AUC moved from 0.9557 to 0.9568, inside seed noise.
+
+ACL dropped at B2 ($-0.020$, 95\% CI [$-0.044$, $-0.002$]). A pre-registered follow-up tested whether the slice spacing
+inside each window explained this. Wider spacing made ACL worse (10.5~mm: $-0.022$ [$-0.038$, $-0.007$]), so that
+explanation was rejected.  % SRC: EXPERIMENTS.md Phase 0B ladder; 2026-11-04
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{final/fig3_geometry_controls.pdf}
+\caption{Explicit cross-plane geometry (fold 0; dots are seeds 42 and 43). (a) Paired gain over the matched baseline
+($\Delta$geo), donor-geometry swap ($\Delta$swap) and switching the bias off ($\beta$-off): all inside the $\pm0.004$
+noise band. (b) The learned bias is weak for final-stage tokens (dormant) and strong for local tokens, yet still
+uninformative.}
+\label{fig:geo}
+\end{figure*}
+
+\textbf{Experiment 2: does explicit 3D geometry help?} (Fig.~\ref{fig:geo}). DICOM headers place every slice in 3D, so
+tokens from different planes can be matched by physical overlap. We added a learned cross-plane attention bias,
+$-\tfrac{\beta}{2}d^2$, where $d$ is the Mahalanobis distance between two tokens' slice footprints and $\beta$ starts
+at 0. We tested it on final-stage and on local (stride-8) tokens, with two pre-registered causal controls:
+\begin{itemize}
+\item a \emph{donor swap}, which gives each study another study's geometry (a median 26~mm offset);
+\item switching $\beta$ off at test time.
+\end{itemize}
+
+Both controls changed macro-AUC by at most 0.0002. The paired gains were $-0.0044$/$+0.0005$ (final-stage) and
+$+0.0044$/$-0.0087$ (local), inside noise, and the pre-registered stop rule fired twice.
+
+With local tokens the model learned strong locality (median bias $-3.4$ logits), but correct geometry added no
+information. The claim is narrow: this attention bias does not help this pipeline. Geometry as part of the input (a
+common knee frame), used by some top teams, was not tested.  % SRC: EXPERIMENTS.md Phase 1; Phase 2 local
+
+% ======================================================================================================
+\section{Error Analysis}\label{sec:error}
+\begin{table}[t]
+\caption{Gold-58 errors of the training labels by report state (labeller's own reading of the report; ``unmentioned''
+= no supporting text). Wilson 95\% intervals, cells treated as independent.}
+\label{tab:attr}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Report state & Expert + & v3 missed & Miss rate & v3 false + \\
+\midrule
+Explicitly positive & 187 & 21 & 0.11 [0.07, 0.17] & 24 / 65 \\
+Equivocal & 12 & 8 & 0.67 [0.39, 0.86] & 2 / 20 \\
+Unmentioned & 27 & 18 & 0.67 [0.48, 0.81] & 2 / 155 \\
+Explicitly negative & 14 & 10 & 0.71 [0.45, 0.88] & 3 / 216 \\
+\midrule
+Total & 240 & 57 & 0.24 & 31 / 456 \\
+\bottomrule
+\end{tabular}
+\end{table}
+% SRC: docs/research/REPORT_LABEL_ERROR_ATTRIBUTION.md
+
+\textbf{Where the training labels are wrong} (Table~\ref{tab:attr}). We traced every gold-58 error of labels v3 through
+the recorded pipeline stages:
+\begin{itemize}
+\item the raw LLM outputs;
+\item calibration and strategy choice;
+\item the image blend.
+\end{itemize}
+
+Labels v3 miss 57 of 240 expert positives. When the report states a finding explicitly, the labels are mostly right
+(11\% missed). In the other three states they miss two-thirds of expert positives. Those states hold 36 of the 57
+misses: the information is not in the text.
+
+Among traced causes:
+\begin{itemize}
+\item the v3 image blend overrode 15 correct report positives;
+\item 14 are reporting omissions (no text found);
+\item only 4 trace to the severity mapping and 4 to calibration;
+\item the rest are split or unresolved.
+\end{itemize}
+On the other side, 50 of the 57 false positives of labels v2 are explicit report mentions that the experts graded
+below threshold. This is the over-calling of mild disease we expected.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{final/fig4_label_noise.pdf}
+\caption{Error rates of the training labels (v3) against the 58 expert studies, per finding: missed positives (red)
+far exceed false positives (blue) for 11 of 12 findings.}
+\label{fig:noise}
+\end{figure}
+
+\textbf{Per finding} (Fig.~\ref{fig:noise}). Missed positives exceed false positives for 11 of 12 findings. The worst
+are lateral OA (55\% missed), MCL (44\%), contusion (42\%) and fracture (39\%). These are also among the model's weaker
+or noisier findings: the model learns what its labels teach.
+
+\textbf{Pros and cons of the system, with the takeaways.}
+\begin{itemize}
+\item \textbf{Strong where labels are clean} (ACL, medial meniscus, effusion, Baker's cyst: 0.97--0.99 on gold-58).
+\item \textbf{Weak where labels miss positives}, and also for compartment-specific findings (lateral and PF OA) that need
+fine cartilage detail at a 140~mm field.
+\item \textbf{Robust to missing series:} absent slots are masked.
+\item \textbf{Errors follow the labels:} in the worked example, the false-positive contusion and the missed lateral OA
+are findings whose labels have high error rates.
+\end{itemize}
+
+\textbf{Surprises.}
+\begin{enumerate}
+\item Three times more slices did not help at all.
+\item The model learned strong geometric locality and still gained nothing from it.
+\item OOF against report labels systematically \emph{under}estimated expert-label performance. A model that finds the
+positives the reports miss is penalised by such a proxy.
+\item A runtime fallback silently changed which model was scored: our 0.893 baseline most likely ran a single ensemble
+member, because the full ensemble needs about 21~h on a T4.
+\end{enumerate}
+The general lesson is to log the configuration that actually ran and to measure runtime on the target hardware.
+
+\textbf{Limitations.}
+\begin{itemize}
+\item Gold-58 is small (macro-AUC 95\% CI about $\pm0.03$) and was reused for calibration and for this attribution.
+\item ``Unmentioned'' is a proxy.
+\item The post-challenge experiments used one fold and two seeds.
+\item The 0.893$\rightarrow$0.929 gain is not attributed to one change.
+\item No clinician reviewed the attention, and no external dataset was used.
+\end{itemize}
+
+% ======================================================================================================
+\section{Future Work}
+The evidence points to supervision.
+
+\textbf{Image-informed labels.} We have begun a pre-registered study of whether locally run, open-weight
+vision-language models (MedGemma, Lingshu, Qwen-VL and their general-purpose counterparts) can read the training MRIs
+and correct report labels. A 30-study feasibility pilot found strong ``report anchoring'' in small models: answers
+followed the report even when another patient's images were swapped in. So the next step tests image-first reading
+protocols and larger models, and measures per report state whether corrections can be trusted.
+
+\textbf{Further directions.}
+\begin{itemize}
+\item a fresh expert-read evaluation set;
+\item external validation, for example ACL and meniscus on MRNet;
+\item geometry as an input frame rather than an attention bias;
+\item a higher-resolution crop for compartment OA.
+\end{itemize}
+
+% ======================================================================================================
+\section{Code}
+All code (preprocessing, label engine, training, inference notebooks, analyses and the scripts behind every figure) is
+public at \url{https://github.com/HRDevelops/rsna-knee} (tag \texttt{v1.0-course-report}). The pipeline notebook
+submitted with this report walks through data loading, preprocessing, training and validation, and marks the code we
+adapted from public sources. No competition data or images are included, as the RSNA research-use agreement requires.
+
+\section*{Acknowledgment}
+Compute: university HPC cluster (H100) and Kaggle T4 notebooks. Drafting and code were assisted by AI tools (Claude
+Code); all experiments were run and checked by the author. \todo{course / instructor thanks; confirm the AI-use
+statement matches the course policy}
+
+{\small
+\bibliographystyle{ieee}
+\bibliography{refs}
+}
+
+\end{document}

@@ -318,10 +318,11 @@ spacing, and because 2D ImageNet pre-training transfers better.
 \section{Evaluation Metrics}
 \textbf{AUC.} For finding $c$ with positives $\mathcal{P}_c$ and negatives $\mathcal{N}_c$, the ROC-AUC is the
 probability that a random positive outranks a random negative:
-\begin{equation}
-\mathrm{AUC}_c=\frac{1}{|\mathcal{P}_c||\mathcal{N}_c|}\sum_{i\in\mathcal{P}_c}\sum_{j\in\mathcal{N}_c}
-\Big[\mathbb{1}(p_{ic}>p_{jc})+\tfrac12\mathbb{1}(p_{ic}=p_{jc})\Big].
-\end{equation}
+\begin{align}
+\mathrm{AUC}_c=\frac{1}{|\mathcal{P}_c||\mathcal{N}_c|}&\sum_{i\in\mathcal{P}_c}\sum_{j\in\mathcal{N}_c}
+\Big[\mathbb{1}(p_{ic}>p_{jc}) \nonumber\\
+&+\tfrac12\,\mathbb{1}(p_{ic}=p_{jc})\Big].
+\end{align}
 The challenge metric is the macro average $\frac{1}{12}\sum_c\mathrm{AUC}_c$, so a rare finding counts as much as a
 common one.
 
@@ -352,14 +353,14 @@ expert review of the hidden test set. Times for $\sim$1,300 studies on Kaggle's 
 \label{tab:main}
 \centering\footnotesize
 \setlength{\tabcolsep}{3.2pt}
-\begin{tabular}{@{}p{2.3cm}ccccc@{}}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-Model & OOF & Gold-58 & Public & Private & Time \\
+Model & OOF & Gold & Public & Private & Time \\
 \midrule
-DINOv2 slot (baseline) & 0.863 & 0.890 & 0.893 & --- & --- \\                  % SRC: 2026-10-01 re-gate
-Window-MIL, 5 folds & 0.882 & 0.909 & 0.929 & --- & 53 min \\                  % SRC: 2026-09-21; 2026-09-26
-Window-MIL, 10 ckpt & \textbf{0.884} & \textbf{0.911} & \textbf{0.929} & \textbf{0.912} & 100 min \\ % SRC: 2026-09-25; final LB
-Window-MIL, 2 folds & --- & 0.908 & 0.925 & --- & 20.5 min \\                 % SRC: 2026-09-26 probes
+Slot (baseline) & 0.863 & 0.890 & 0.893 & --- & --- \\                  % SRC: 2026-10-01 re-gate
+Window, 5 folds & 0.882 & 0.909 & 0.929 & --- & 53\,m \\                % SRC: 2026-09-21; 2026-09-26
+Window, 10 ckpt & \textbf{0.884} & \textbf{0.911} & \textbf{0.929} & \textbf{0.912} & 100\,m \\ % SRC: 2026-09-25; final LB
+Window, 2 folds & --- & 0.908 & 0.925 & --- & 20.5\,m \\                % SRC: 2026-09-26 probes
 \bottomrule
 \end{tabular}
 \end{table}
