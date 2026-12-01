@@ -1,0 +1,85 @@
+ledger models: {'qwen2.5-72b-instruct-awq_v2': 125, 'llama-3.3-70b-instruct-awq': 123}
+
+== Totals (gold-58, 696 cells)
+expert positives 240, v2 FN 63, v3 FN 57; expert negatives 456, v2 FP 57, v3 FP 31
+
+== By report state (Wilson 95% intervals on FN rate among positives, FP rate among negatives)
+| State | Expert + | v2 FN | v3 FN | v3 FN rate [95% CI] | Expert − | v2 FP | v3 FP | v3 FP rate [95% CI] |
+|---|---|---|---|---|---|---|---|---|
+| explicit+ | 187 | 16 | 21 | 0.11 (0.07, 0.17) | 65 | 50 | 24 | 0.37 (0.26, 0.49) |
+| equivocal | 12 | 9 | 8 | 0.67 (0.39, 0.86) | 20 | 1 | 2 | 0.10 (0.03, 0.3) |
+| unmentioned | 27 | 24 | 18 | 0.67 (0.48, 0.81) | 155 | 4 | 2 | 0.01 (0.0, 0.05) |
+| explicit- | 14 | 14 | 10 | 0.71 (0.45, 0.88) | 216 | 2 | 3 | 0.01 (0.0, 0.04) |
+
+== Share of v3 false negatives by report state: {'explicit+': 21, 'equivocal': 8, 'unmentioned': 18, 'explicit-': 10}
+
+== Per finding x state (cells: expert+ / v2 FN / v3 FN | expert- / v2 FP / v3 FP)
+ACL               explicit+ 22/0/0 | 2/2/2  ;  equivocal 2/2/2 | 6/0/0  ;  unmentioned 0/0/0 | 4/0/0  ;  explicit- 0/0/0 | 22/0/0
+MCL               explicit+ 5/1/1 | 2/1/2  ;  equivocal 2/1/1 | 2/0/0  ;  unmentioned 0/0/0 | 7/0/0  ;  explicit- 2/2/2 | 38/0/0
+Medial Meniscus   explicit+ 23/0/1 | 4/3/2  ;  equivocal 1/1/1 | 2/0/0  ;  unmentioned 1/1/0 | 2/0/0  ;  explicit- 1/1/1 | 24/0/0
+Lateral Meniscus  explicit+ 17/0/0 | 2/2/2  ;  equivocal 2/2/2 | 4/0/1  ;  unmentioned 2/2/1 | 6/0/0  ;  explicit- 2/2/2 | 23/0/0
+Medial OA         explicit+ 12/0/2 | 8/7/1  ;  equivocal 1/1/1 | 1/0/1  ;  unmentioned 0/0/0 | 14/0/0  ;  explicit- 2/2/1 | 20/0/0
+Lateral OA        explicit+ 8/4/3 | 8/5/2  ;  equivocal 0/0/0 | 1/0/0  ;  unmentioned 1/1/1 | 19/0/0  ;  explicit- 2/2/2 | 19/0/0
+PF OA             explicit+ 14/1/2 | 1/1/1  ;  equivocal 2/0/0 | 1/0/0  ;  unmentioned 3/3/3 | 11/0/0  ;  explicit- 2/2/1 | 24/1/1
+Effusion          explicit+ 33/2/1 | 12/9/3  ;  equivocal 1/1/0 | 0/0/0  ;  unmentioned 0/0/0 | 2/0/0  ;  explicit- 1/1/0 | 9/0/0
+Synovitis         explicit+ 12/0/0 | 4/3/3  ;  equivocal 1/1/1 | 0/0/0  ;  unmentioned 14/12/7 | 26/1/2  ;  explicit- 0/0/0 | 1/0/0
+Baker's           explicit+ 11/0/2 | 5/3/1  ;  equivocal 0/0/0 | 1/1/0  ;  unmentioned 1/1/1 | 28/3/0  ;  explicit- 0/0/0 | 12/0/0
+Contusion         explicit+ 17/8/7 | 13/10/3  ;  equivocal 0/0/0 | 1/0/0  ;  unmentioned 1/1/1 | 15/0/0  ;  explicit- 1/1/0 | 10/0/0
+Fracture          explicit+ 13/0/2 | 4/4/2  ;  equivocal 0/0/0 | 1/0/0  ;  unmentioned 4/3/4 | 21/0/0  ;  explicit- 1/1/1 | 14/1/2
+
+== v2 false negatives by mechanism:
+v2_mech
+1 report omission (proxy)                 19
+6 unresolved (stage-1 models split)       16
+6 unresolved                              12
+4a calibration/strategy                    8
+3 suppressed by criterion/severity map     5
+5 report-expert disagreement               3
+== v2 false positives by mechanism:
+v2_mech
+3 over-call kept by criterion map / reporter over-call    55
+6 unresolved (stage-1 models split)                        2
+
+== v3 false negatives by mechanism:
+v3_mech
+4b image blending                         15
+1 report omission (proxy)                 14
+6 unresolved (stage-1 models split)        9
+6 unresolved                               8
+4a calibration/strategy                    4
+3 suppressed by criterion/severity map     4
+5 report-expert disagreement               3
+== v3 false positives by mechanism:
+v3_mech
+3 over-call kept by criterion map / reporter over-call    23
+4b image blending                                          6
+6 unresolved (stage-1 models split)                        2
+
+== v3 false negatives: mechanism x finding
+v3_mech           1 report omission (proxy)  3 suppressed by criterion/severity map  4a calibration/strategy  4b image blending  5 report-expert disagreement  6 unresolved  6 unresolved (stage-1 models split)
+finding                                                                                                                                                                                                         
+ACL                                       0                                       0                        0                  0                             0             0                                    2
+MCL                                       0                                       1                        0                  0                             0             0                                    3
+Medial Meniscus                           0                                       0                        0                  1                             1             1                                    0
+Lateral Meniscus                          1                                       2                        0                  0                             1             1                                    0
+Medial OA                                 0                                       0                        0                  2                             1             0                                    1
+Lateral OA                                1                                       0                        2                  1                             0             2                                    0
+PF OA                                     2                                       0                        0                  2                             0             2                                    0
+Effusion                                  0                                       0                        0                  1                             0             0                                    0
+Synovitis                                 7                                       0                        0                  0                             0             1                                    0
+Baker's                                   1                                       0                        0                  2                             0             0                                    0
+Contusion                                 0                                       0                        2                  3                             0             0                                    3
+Fracture                                  2                                       1                        0                  3                             0             1                                    0
+
+== v3 false negatives: mechanism x report state
+state                                   equivocal  explicit+  explicit-  unmentioned
+v3_mech                                                                             
+1 report omission (proxy)                       0          0          0           14
+3 suppressed by criterion/severity map          3          0          0            1
+4a calibration/strategy                         0          4          0            0
+4b image blending                               0         14          0            1
+5 report-expert disagreement                    0          0          3            0
+6 unresolved                                    2          0          5            1
+6 unresolved (stage-1 models split)             3          3          2            1
+
+wrote /shared/home/husnain.rasool/rsna-knee/artifacts/vlm/attribution_cells.csv (696 cells)
